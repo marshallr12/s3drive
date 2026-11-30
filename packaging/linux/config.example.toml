@@ -1,0 +1,31 @@
+# Example S3Drive configuration installed by the private Linux package.
+# Copy it somewhere private (for example ~/.config/s3drive/drive.toml) and edit
+# the copy; the packaged file is documentation and is replaced on upgrade.
+# No credentials belong in this file: they come from the AWS-style profile.
+#
+# Required entries are live with placeholder values. Every other entry shows
+# its built-in default and is commented out; uncomment one only to change it.
+
+version = 1
+mode = "read-only"
+
+[[sources]]
+alias = "documents"
+bucket = "replace-me-documents"
+region = "us-east-1"
+# prefix = ""
+# path_style = false
+# allow_http_loopback = false
+# list_url_encoding = "percent"
+# Optional, no default: an S3-compatible endpoint and a named credential profile.
+# endpoint = "https://s3.example.com"
+# profile = "personal"
+
+# Optional mounted clean cache; omit the table to keep direct S3 range reads.
+# The directory is required when the table is present and must be a private
+# absolute path outside the mount, e.g. "/home/YOUR-USER/.cache/s3drive/default".
+# [cache]
+# directory = "/home/YOUR-USER/.cache/s3drive/default"
+# max_bytes = 67108864
+# max_file_bytes = 1048576
+# max_entries = 4096

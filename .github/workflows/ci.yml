@@ -604,3 +604,20 @@ jobs:
         timeout-minutes: 15
         run: ./scripts/test-windows-installer.ps1 -Current "$env:RUNNER_TEMP/installer-current" -Previous "$env:RUNNER_TEMP/installer-previous" -Rollback "$env:RUNNER_TEMP/installer-rollback"
       # No public binary artifact or private validation archive upload.
+
+  linux-package:
+    # Phase L1 of docs/src/linux-installer.md: portable recipe tests only.
+    # L2 adds the Debian 12 container build and install lifecycle here.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Record packaging tool versions
+        run: |
+          dpkg-deb --version
+          python3 --version
+      - name: Verify Linux package recipe refusals rendering and reproducibility
+        run: python3 scripts/test-linux-packaging.py -v
+      - name: Verify shared notice module keeps installer packaging behavior
+        run: python3 scripts/test-installer-packaging.py
+      # No package artifact upload: L1 builds stub payloads only.
