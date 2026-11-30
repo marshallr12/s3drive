@@ -30,8 +30,11 @@ baseline stands.
 - The book gained a global external-link `additional-js` hook (`docs/external-links.js`).
 - The local `bash scripts/gate.sh` passed in full on 2026-11-30, at L1 code
   `06fb132`. The older overlayfs note below is historical.
-- Next: review the branch head's complete CI, then L2 (install lifecycle in
-  digest-pinned Debian 12/13 containers). Nothing was installed on the
+- Branch-head CI passed all 11 jobs at `ab169c3` (run 46510036905); logs
+  were reviewed. The previous head `efc9783` (run 46489625064) failed
+  `rust (windows-latest)` because the example-config test put an unescaped
+  Windows path in a TOML string; `ab169c3` fixed it.
+- Next: L2 (install lifecycle in digest-pinned Debian 12/13 containers). Nothing was installed on the
   workstation or the MX host. No PR or merge exists yet.
 
 ## Current accepted baseline (2026-10-27)
