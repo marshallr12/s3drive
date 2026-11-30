@@ -101,13 +101,29 @@ probe_elf() {
   result elf-facts $? "max=$(readelf --version-info "$bin" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1) version=$("$bin" --version)"
 }
 
+# Build the real .deb twice from the container-built ELF with the L1 recipe and compare.
+probe_deb() {
+  local out=$RUNNER_TEMP/deb rc
+  for n in 1 2; do
+    python3 scripts/build-linux-package.py --binary target/release/s3drive \
+      --dependencies "$RUNNER_TEMP/linux-deps.json" --output-root "$out-$n"
+    result "l1-recipe-build:$n" $?
+  done
+  cmp "$out"-1/s3drive_*.deb "$out"-2/s3drive_*.deb
+  rc=$?
+  result l1-recipe-byte-identical "$rc" "sha256=$(sha256sum "$out"-1/s3drive_*.deb | cut -c1-64)"
+  dpkg-deb --info "$out"-1/s3drive_*.deb
+  dpkg-deb --contents "$out"-1/s3drive_*.deb
+  python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); print({k: r[k] for k in ("depends","max_glibc","toolchain","package_version")})' "$out"-1/package.json
+}
+
 # Run the read-only kernel mount test in a container with the given user and flags.
 mount_variant() {
   local name=$1 image=$2 user=$3; shift 3
   local bin
   bin=$(find "$GITHUB_WORKSPACE/target/release/deps" -maxdepth 1 -type f -executable -name 'linux_mount-*' | head -1)
   timeout 600 docker run --rm "$@" -v "$GITHUB_WORKSPACE:/src:ro" "$image" bash -c "
-    apt-get update -qq && apt-get install -y -qq --no-install-recommends fuse3 >/dev/null || exit 90
+    apt-get update -qq && apt-get install -y -qq --no-install-recommends fuse3 procps >/dev/null || exit 90
     ls -l /dev/fuse \$(command -v fusermount3)
     useradd -m tester
     cd /tmp
@@ -136,6 +152,7 @@ case ${1:?probe name} in
   compression) probe_compression host; probe_compression deb12; probe_compression deb13 ;;
   notices) probe_notices ;;
   build) probe_build && probe_elf ;;
+  deb) probe_deb ;;
   mounts) probe_mounts ;;
   *) echo "unknown probe $1" >&2; exit 2 ;;
 esac

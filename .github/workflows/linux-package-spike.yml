@@ -24,6 +24,8 @@ jobs:
         run: bash scripts/linux-package-spike.sh notices
       - name: Cold Debian 12 container release build and ELF facts
         run: bash scripts/linux-package-spike.sh build
+      - name: L1 recipe on the real ELF, built twice and compared
+        run: bash scripts/linux-package-spike.sh deb
       - name: Load FUSE on the runner host
         run: |
           sudo modprobe fuse
