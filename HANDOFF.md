@@ -28,6 +28,8 @@ baseline stands.
   two builds on one runner. The `windows-installer` job re-passed at `06fb132`
   (run 46480654707).
 - The book gained a global external-link `additional-js` hook (`docs/external-links.js`).
+- The local `bash scripts/gate.sh` passed in full on 2026-11-30, at L1 code
+  `06fb132`. The older overlayfs note below is historical.
 - Next: review the branch head's complete CI, then L2 (install lifecycle in
   digest-pinned Debian 12/13 containers). Nothing was installed on the
   workstation or the MX host. No PR or merge exists yet.

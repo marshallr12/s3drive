@@ -224,8 +224,11 @@ This is not acceptance: the branch head still needs its own complete CI review.
   CI job runs them and the installer tests. The byte-identical test builds a
   **stub** payload; the real ELF path was proven only by the L0 spike above. L2
   grows this job into the Debian 12 build and install lifecycle.
-- The local gate cannot fully pass on this workstation's overlayfs/tmpfs storage
-  (see `HANDOFF.md`); hosted logs are the evidence.
+- The local `bash scripts/gate.sh` passed (exit 0) on 2026-11-30 against the
+  L1 code (`06fb132`) with documentation edits in progress. It covered the
+  full workspace tests, clippy, docs and mdBook tests. This differs from the
+  October overlayfs/tmpfs failures noted in `HANDOFF.md`. Hosted logs remain
+  the acceptance evidence.
 
 ## Separate gates after L4
 
