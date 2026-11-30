@@ -234,11 +234,14 @@ fn managed_token_mount_overlap_is_rejected_before_secret_access() {
 fn packaged_example_config_checks_as_shipped_and_with_defaults_uncommented() {
     let shipped = include_str!("../../../packaging/linux/config.example.toml");
     let dir = tempfile::tempdir().unwrap();
-    let cache = dir.path().join("cache");
-    let uncommented = uncomment_example_entries(shipped).replace(
-        "/home/YOUR-USER/.cache/s3drive/default",
-        &cache.to_string_lossy(),
-    );
+    // Escape backslashes: a Windows temp path goes inside a TOML basic string.
+    let cache = dir
+        .path()
+        .join("cache")
+        .to_string_lossy()
+        .replace('\\', "\\\\");
+    let uncommented = uncomment_example_entries(shipped)
+        .replace("/home/YOUR-USER/.cache/s3drive/default", &cache);
     assert_ne!(uncommented, shipped);
     for (name, text) in [("shipped.toml", shipped), ("defaults.toml", &uncommented)] {
         let path = dir.path().join(name);
