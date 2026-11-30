@@ -124,11 +124,11 @@ mount_variant() {
   bin=$(find "$GITHUB_WORKSPACE/target/release/deps" -maxdepth 1 -type f -executable -name 'linux_mount-*' | head -1)
   timeout 600 docker run --rm "$@" -v "$GITHUB_WORKSPACE:/src:ro" "$image" bash -c "
     apt-get update -qq && apt-get install -y -qq --no-install-recommends fuse3 procps >/dev/null || exit 90
-    ls -l /dev/fuse \$(command -v fusermount3)
+    ls -l /dev/fuse \$(command -v fusermount3); ls -ld /tmp; stat -f -c 'tmp fs=%T' /tmp
     useradd -m tester
     cd /tmp
     if [ $user = root ]; then /src/${bin#"$GITHUB_WORKSPACE"/} --ignored --exact $TEST --nocapture --test-threads=1
-    else su tester -c '/src/${bin#"$GITHUB_WORKSPACE"/} --ignored --exact $TEST --nocapture --test-threads=1'; fi" 2>&1 | tail -25
+    else su tester -c '/src/${bin#"$GITHUB_WORKSPACE"/} --ignored --exact $TEST --nocapture --test-threads=1'; fi" 2>&1 | tail -40
   result "container-mount:$name" "${PIPESTATUS[0]}"
 }
 
@@ -136,13 +136,16 @@ mount_variant() {
 probe_mounts() {
   local fuse=(--device /dev/fuse --cap-add SYS_ADMIN)
   local open=(--security-opt apparmor:unconfined)
+  # Durable state refuses overlay filesystems, so later variants give /tmp a tmpfs.
+  local tmp=(--tmpfs /tmp:rw,exec,nosuid,nodev,size=1g,mode=1777)
   mount_variant control-no-device "$DEB12" root
-  mount_variant deb12-root "$DEB12" root "${fuse[@]}"
-  mount_variant deb12-root-unconfined "$DEB12" root "${fuse[@]}" "${open[@]}"
-  mount_variant deb12-user "$DEB12" tester "${fuse[@]}"
-  mount_variant deb12-user-unconfined "$DEB12" tester "${fuse[@]}" "${open[@]}"
-  mount_variant deb13-root-unconfined "$DEB13" root "${fuse[@]}" "${open[@]}"
-  mount_variant deb13-user-unconfined "$DEB13" tester "${fuse[@]}" "${open[@]}"
+  mount_variant deb12-root-default-apparmor "$DEB12" root "${fuse[@]}"
+  mount_variant deb12-user-default-apparmor "$DEB12" tester "${fuse[@]}"
+  mount_variant deb12-root-unconfined-tmpfs "$DEB12" root "${fuse[@]}" "${open[@]}" "${tmp[@]}"
+  mount_variant deb12-user-unconfined-tmpfs "$DEB12" tester "${fuse[@]}" "${open[@]}" "${tmp[@]}"
+  mount_variant deb13-root-unconfined-tmpfs "$DEB13" root "${fuse[@]}" "${open[@]}" "${tmp[@]}"
+  mount_variant deb13-user-unconfined-tmpfs "$DEB13" tester "${fuse[@]}" "${open[@]}" "${tmp[@]}"
+  findmnt -no FSTYPE,OPTIONS /tmp || true
 }
 
 require_hosted
