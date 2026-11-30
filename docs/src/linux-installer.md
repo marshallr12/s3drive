@@ -2,8 +2,8 @@
 
 ## Status (2026-11-30)
 
-**Proposal with owner decisions recorded (see [Decisions](#decisions-owner-2026-11-30));
-nothing in this page is implemented or accepted yet.** It plans a
+**Owner decisions recorded; L0 spikes done and L1 recipe implemented (see
+[L1 status](#l1-status)); L2–L4 not started; nothing here is accepted.** It plans a
 private, unsigned amd64 `.deb` that plays the role the [Windows MSI](windows-installer.md)
 plays on Windows: a stable installed location for the CLI, session helper,
 license and notices, with install/upgrade/removal mechanics proven on standard
@@ -118,6 +118,114 @@ startup/installer/book jobs remain required and unchanged.
 The Ubuntu host proves that the installed artifact mounts through the real
 kernel. It does not prove MX behavior; Debian containers prove package
 mechanics, not sign-in, reboot or SSH lifetime.
+
+## L0 findings
+
+Recorded 2026-11-30. Hosted results come from the throwaway spike workflow
+(`.github/workflows/linux-package-spike.yml` and `scripts/linux-package-spike.sh`,
+added in `b4ebc17` and deleted after these findings were recorded). Spike runs:
+[46479301218](https://github.com/marshallr12/s3drive/actions/runs/46479301218) at `b4ebc17`,
+[46480654567](https://github.com/marshallr12/s3drive/actions/runs/46480654567) at `06fb132`,
+[46482324291](https://github.com/marshallr12/s3drive/actions/runs/46482324291) at `bcaff95`;
+all three logs were read in full. Each probe prints its own result and the job
+stays green by design, so job status alone is not evidence.
+
+- **Runner.** `ubuntu-latest` was Ubuntu 26.04.1 LTS, kernel 7.0.0-1018-aws,
+  dpkg-deb 1.23.7, Docker 29.4.2, Python 3.14.4 and
+  `kernel.apparmor_restrict_unprivileged_userns = 1`. The pinned `debian:12`
+  image has glibc 2.36-9+deb12u14 and dpkg-deb 1.21.23; `debian:13` has glibc
+  2.41-12+deb13u5 and dpkg-deb 1.22.22.
+- **dpkg-deb default compression.** On the runner host, `control.tar.zst` and
+  `data.tar.zst`; inside both Debian images, `xz`. The recipe therefore pins
+  `-Zxz -z6` and also `--threads-max=1` (dpkg ≥ 1.21.9), so multi-threaded xz
+  cannot make the output depend on the CPU count.
+- **Debian 12 container build.** A cold `cargo test -p s3drive-cli --test
+  linux_mount --release --locked --no-run` with Rust 1.99.1 took 268, 375 and
+  300 seconds of wall time across the three runs, including apt and rustup.
+  The apt set `ca-certificates curl gcc g++ libc6-dev make pkg-config cmake
+  perl` is sufficient; it was not proven minimal.
+- **Release ELF.** `NEEDED` is `libgcc_s.so.1`, `libm.so.6`, `libc.so.6` and
+  `ld-linux-x86-64.so.2`. The highest symbol version is `GLIBC_2.34`, within the
+  2.36 baseline, so the derived dependency is `libc6 (>= 2.34)`. The `.comment`
+  section records `rustc version 1.99.1 (58cf8f9c3 2026-10-13)`, GCC 12.2.0
+  (Debian 12) and LLD 23.1.1, which the build manifest records as the toolchain.
+- **L1 recipe on the real ELF.** Two builds on one runner were byte-identical
+  (`cmp`), with `Depends: libc6 (>= 2.34), libgcc-s1, fuse3, python3 (>= 3.9)`.
+  The digest differs between source commits because the build manifest records
+  the commit.
+- **FUSE inside Docker.** The read-only kernel test
+  (`actual_kernel_mount_reads_pagination_revisions_and_teardown`) was run from
+  the container-built test binary:
+
+  | Variant (`--device /dev/fuse --cap-add SYS_ADMIN` unless noted) | Result |
+  | --- | --- |
+  | No device or capability (control) | `/dev/fuse` absent; mount fails |
+  | Docker's default AppArmor profile, root or non-root | `mount()` returns `EACCES`; no `fusermount3` fallback |
+  | `apparmor:unconfined`, overlay `/tmp`, non-root, Debian 12 | Mount and reads pass; durable state correctly refuses overlayfs |
+  | `apparmor:unconfined`, tmpfs `/tmp`, **non-root, Debian 12** | **Passed**: 341 read-only S3 requests, SIGTERM teardown and cache |
+  | `apparmor:unconfined`, tmpfs `/tmp`, non-root, Debian 13 | Mount and reads pass; state refuses "ancestor permits other accounts to replace entries" |
+  | `apparmor:unconfined`, root, Debian 12 or 13 | Mount and reads pass; process did not exit within 10 s after SIGTERM during an in-flight read |
+
+  Conclusion: kernel FUSE works in a container only with AppArmor unconfined,
+  plus a non-overlay state filesystem. L3 can run container mounts as a
+  non-root user, Debian 12 first, but the host runner remains the primary
+  installed-mount proof. Two observations stay open and are **not diagnosed**:
+  the Debian 13 non-root ancestor refusal (*unverified hypothesis:* `su` in
+  trixie applies a group-writable umask, so a test-created parent is 0775;
+  this matters for MX 25 and must be checked in L3), and the root-in-container
+  SIGTERM timeout, where root takes fuser's direct `mount(2)` path instead of
+  `fusermount3`. Product use is non-root.
+
+- **`fuser` runtime needs (resolved source).** The `fuser` 0.18.0 crate was
+  downloaded and its SHA-256 `b82b6597…baecfd` matches `Cargo.lock`. S3Drive
+  enables no `fuser` features (`cargo tree -e features -i fuser`), so
+  `build.rs` selects `fuser_mount_impl="pure-rust"` on Linux and links no
+  libfuse. `fuse_mount_pure` tries a direct `mount(2)` first, which succeeds
+  only with `CAP_SYS_ADMIN`, and otherwise runs the setuid helper:
+  `FUSERMOUNT_PATH`, then `fusermount3`, `fusermount`, `mount_fusefs` on
+  `PATH`, then `/sbin` and `/bin`. `AutoUnmount` forces the helper, but
+  `s3drive-fuse` does not set it (`crates/s3drive-fuse/src/linux.rs`). An
+  unprivileged user therefore needs `fusermount3` from Debian's `fuse3`, and
+  no libfuse library.
+- **Notice coverage.** The accepted Windows collector, run per package over
+  `cargo metadata --locked --filter-platform x86_64-unknown-linux-gnu`, accepted
+  all 285 resolved packages, including the existing pinned fallbacks, with no
+  refusal (locally with `--offline`, and in each hosted spike run).
+- **Base images.** `debian:12` resolved to index digest
+  `sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75` and
+  `debian:13` to `sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2`
+  (Docker Hub registry API, 17:57 UTC).
+
+## L1 status
+
+Implemented 2026-11-30 on `claude/linux-package-l0-l1`, with hosted candidate
+results at `06fb132` in [CI run 46480654707](https://github.com/marshallr12/s3drive/actions/runs/46480654707).
+This is not acceptance: the branch head still needs its own complete CI review.
+
+- `scripts/package_notices.py` now holds notice collection for both builders.
+  Every function takes the workspace root explicitly. `build-windows-installer.py`
+  keeps same-named wrappers, so `test-installer-packaging.py` is unchanged.
+  The old and new collectors produced identical inventories and byte-identical
+  notice packets over all 285 Linux packages. The `windows-installer` job
+  re-passed at `06fb132`, including its full install, upgrade, rollback,
+  downgrade-refusal and uninstall acceptance (`user_data: unchanged`).
+- `scripts/build-linux-package.py` implements the [build recipe](#build-recipe)
+  with these differences from the proposal:
+  - The build manifest is installed as `usr/share/doc/s3drive/build-manifest.json`.
+  - `DEBIAN/md5sums` is generated, so `dpkg --verify` has checksums.
+  - The example config is the new `packaging/linux/config.example.toml`: required
+    entries are live placeholders and every defaulted entry is commented out
+    with its in-code default. A CLI test runs `config-check` on it both as
+    shipped and with every default uncommented.
+  - The toolchain is read from the ELF `.comment` section.
+  - Any `NEEDED` library outside an allowlist (glibc, `libgcc_s`) is refused,
+    as is a non-numeric GLIBC version such as `GLIBC_PRIVATE`.
+- `scripts/test-linux-packaging.py` has 16 portable tests. A new `linux-package`
+  CI job runs them and the installer tests. The byte-identical test builds a
+  **stub** payload; the real ELF path was proven only by the L0 spike above. L2
+  grows this job into the Debian 12 build and install lifecycle.
+- The local gate cannot fully pass on this workstation's overlayfs/tmpfs storage
+  (see `HANDOFF.md`); hosted logs are the evidence.
 
 ## Separate gates after L4
 

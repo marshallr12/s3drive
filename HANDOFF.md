@@ -1,8 +1,36 @@
 # S3Drive handoff
 
-Updated 2026-10-27. Event-bound manifest authority is accepted at schema46;
+Updated 2026-11-30. Event-bound manifest authority is accepted at schema46;
 the overall project remains incomplete. Read this, AGENTS.md and
 docs/src/implementation-plan.md before continuing.
+
+## Linux .deb: L0 and L1 on `claude/linux-package-l0-l1` (2026-11-30)
+
+The plan is [Linux package plan](docs/src/linux-installer.md). Owner decisions
+(2026-11-30): `.deb` format; Maintainer `Marshall Rosenstein
+<10648043+marshallr12@users.noreply.github.com>`; dpkg's default downgrade, with
+no `preinst` or other maintainer scripts; MX release unknown, so the Debian 12
+baseline stands.
+
+- **L0 done.** Findings, with three spike run links, are in the plan page.
+  - FUSE works in Docker only with `apparmor:unconfined`, and durable state
+    needs a non-overlay `/tmp`.
+  - The read-only kernel test passed non-root on Debian 12.
+  - Open and undiagnosed: a Debian 13 non-root state-ancestor refusal
+    (umask hypothesis, relevant to MX 25), and a root-in-container SIGTERM
+    timeout.
+  - The ELF needs only glibc ≤ 2.34 and `libgcc_s`.
+  - The spike workflow is deleted.
+- **L1 implemented, not accepted.** The shared `scripts/package_notices.py`,
+  `scripts/build-linux-package.py`, `scripts/test-linux-packaging.py`,
+  `packaging/linux/config.example.toml`, a CLI example-config test and a new
+  `linux-package` CI job are in place. The real `.deb` was byte-identical across
+  two builds on one runner. The `windows-installer` job re-passed at `06fb132`
+  (run 46480654707).
+- The book gained a global external-link `additional-js` hook (`docs/external-links.js`).
+- Next: review the branch head's complete CI, then L2 (install lifecycle in
+  digest-pinned Debian 12/13 containers). Nothing was installed on the
+  workstation or the MX host. No PR or merge exists yet.
 
 ## Current accepted baseline (2026-10-27)
 
