@@ -13,3 +13,4 @@ default-theme = "light"
 preferred-dark-theme = "navy"
 git-repository-url = "https://github.com/marshallr12/s3drive"
 edit-url-template = "https://github.com/marshallr12/s3drive/edit/main/docs/{path}"
+additional-js = ["external-links.js"]
