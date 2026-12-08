@@ -650,7 +650,6 @@ jobs:
           cmp "$out"/current/*.deb "$out"/duplicate/*.deb
           python3 scripts/build-linux-package.py "${args[@]}" --output-root "$out/previous" --test-older-version 0.0.9
       - name: Prepare hosted kernel for installed FUSE acceptance
-        id: kernel
         run: |
           sudo modprobe fuse
           test -c /dev/fuse
@@ -661,15 +660,14 @@ jobs:
           sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT bash scripts/test-linux-deb.sh \
             "$out"/previous/*.deb "$out"/current/*.deb "$(id -un)" "$RUNNER_TEMP" \
             --native-fixtures "$out/target/release/deps"
-      - name: Verify install lifecycle and installed native tests on Debian 12 and 13
-        if: ${{ !cancelled() && steps.assemble.conclusion == 'success' && steps.kernel.conclusion == 'success' }}
+      - name: Verify offline install lifecycle on Debian 12 and 13
+        if: ${{ !cancelled() && steps.assemble.conclusion == 'success' }}
         timeout-minutes: 20
         run: |
           result=0
           for image in "$DEBIAN12_IMAGE" "$DEBIAN13_IMAGE"; do
             work=$(mktemp -d "$RUNNER_TEMP/deb-runtime.XXXXXXXX")
             if ! docker run --rm --init --platform linux/amd64 \
-              --device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor:unconfined \
               --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/src,readonly" \
               --mount "type=bind,src=$RUNNER_TEMP/linux-deb,dst=/build,readonly" \
               --mount "type=bind,src=$work,dst=/work" \
@@ -679,8 +677,7 @@ jobs:
                 chmod 0755 /work
                 # Match the bind owner so state ancestors meet the same UID check as on the host.
                 useradd --no-create-home --uid "$(stat -c %u /work)" debtester
-                bash /src/scripts/test-linux-deb.sh /build/previous/*.deb /build/current/*.deb \
-                  debtester /work --native-fixtures /build/target/release/deps
+                bash /src/scripts/test-linux-deb.sh /build/previous/*.deb /build/current/*.deb debtester /work
               '; then
               echo "Package checks failed on $image" >&2
               result=1

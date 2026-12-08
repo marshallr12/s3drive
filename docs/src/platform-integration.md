@@ -88,9 +88,9 @@ acceptance result. The user's MX/no-systemd requirement remains unchanged.
 The [private .deb gate](linux-installer.md#implementation-and-acceptance) builds
 against Debian 12, records the actual ELF dependency floor and checks package
 reproducibility from one binary. The same package must pass apt installation,
-upgrade, downgrade, safe removal and installed FUSE, Git recovery and no-systemd
-session startup on the standard Ubuntu runner and in pinned Debian 12 and 13
-containers. Validate the artifact on the target workstation before claiming MX
+upgrade, downgrade and safe removal in pinned Debian 12 and 13 containers. The
+standard Ubuntu VM runs the installed FUSE, Git recovery, no-systemd startup
+and live upgrade/removal tests. Validate the artifact on the target workstation before claiming MX
 support. Rust's [platform support table](https://doc.rust-lang.org/rustc/platform-support.html)
 (read2026-10-18) describes toolchain support; treating the target triple alone
 as proof for the complete application would exceed that evidence.

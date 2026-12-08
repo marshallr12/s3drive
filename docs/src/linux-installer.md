@@ -123,6 +123,18 @@ The container test account now uses the bind owner's UID so the runtime's
 ancestor checks still apply. Full hosted acceptance remains pending.
 [Hosted run 48119510163](https://github.com/marshallr12/s3drive/actions/runs/48119510163/job/147665943587)
 
+At `03ca681`, the workstation built the locked Debian 12 release CLI and made
+two byte-identical xz packages. Both pinned Debian containers passed the complete
+installed suite with that package, including with an account UID of 1001.
+The hosted Ubuntu kernel passed the native suite at `03ca681` and `d6a86b5`.
+Both nested containers in the `d6a86b5` run successfully initialized durable
+state, then reported `fusermount3: mount failed: Permission denied`. The
+precise host policy causing that denial remains unverified. The hosted job now
+runs the native suite on the Ubuntu VM and the offline lifecycle in both Debian
+containers. A FUSE-capable workstation can run the same Debian native fixtures
+with `scripts/test-linux-deb.sh --native-fixtures` after the four positional
+arguments. [Hosted diagnostics](https://github.com/marshallr12/s3drive/actions/runs/48123941094/job/147681745677)
+
 ## Target platform
 
 The user's requirement is **MX Linux without systemd** ([startup design](startup-and-sessions.md)).
@@ -218,7 +230,7 @@ startup/installer/book jobs remain required and unchanged.
 | **L0 — spikes** | On a throwaway hosted job: whether `/dev/fuse` mounts work inside Docker with `--device /dev/fuse --cap-add SYS_ADMIN`; `dpkg-deb` default compression on the runner; `fuser` 0.18.0 runtime needs from resolved source; Debian 12 container build time | Recorded findings with dates. If container FUSE fails, L3 mounts on the host only |
 | **L1 — recipe** | Shared notice module, `build-linux-package.py`, portable `test-linux-packaging.py` | Portable tests: dirty/version/symlink/oversize refusals, control rendering, symbol-floor derivation (including a >2.36 rejection vector), exact payload list and modes, two builds of one input byte-identical on the same runner. Windows installer job re-passes |
 | **L2 — install lifecycle** | New `linux-package` CI job; fresh digest-pinned `debian:12` and `debian:13` containers | `apt-get install --simulate` recorded; `apt install ./s3drive.deb` resolves only declared dependencies; `dpkg -V` clean; `--version`/`--help`, offline `config-check` and durable `init-state` from `/usr/bin`; 0.0.9 → current upgrade; downgrade behavior recorded (dpkg default, no `preinst`); `dpkg -r` and `--purge` remove only owned paths (filesystem diff) while config, a database, a dirty-data sentinel and an unknown file are preserved; no systemd/init files in the payload |
-| **L3 — installed native** | Install the `.deb` on the runner host (real `/dev/fuse`); add an `S3DRIVE_TEST_PACKAGED_CLI` hook to `linux_mount.rs`, which lacks one | With `S3DRIVE_TEST_PACKAGED_CLI=/usr/bin/s3drive` and `S3DRIVE_TEST_PACKAGED_SESSION=/usr/lib/s3drive/linux-session.py`: read-only `linux_mount` gate, Git save/replace/rename/delete with interrupted cold remount, `test-linux-session.py` no-systemd startup; a live mount and dirty sentinel survive upgrade and removal; frozen-helper and orphaned-registration behaviors as stated above. Inside Debian containers too, if L0 proves FUSE works there |
+| **L3 — installed native** | Install the `.deb` on the runner host with real `/dev/fuse` and use the packaged-CLI and packaged-helper hooks | Read-only `linux_mount` gate, Git save/replace/rename/delete with interrupted cold remount, no-systemd startup, live mount and dirty sentinel survival, frozen helper and orphan cleanup. Also exercise Debian containers where the host allows FUSE |
 | **L4 — documentation** | Install/upgrade/removal/troubleshooting guide replacing this proposal; update [platform integration](platform-integration.md) release gate | Book builds, link check passes; exact candidate and merged-main CI independently reviewed |
 
 The Ubuntu host proves that the installed artifact mounts through the real

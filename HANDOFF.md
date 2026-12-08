@@ -37,13 +37,15 @@ baseline stands.
 - **L2–L4 implemented, acceptance pending.** The package job builds the locked
   release CLI on pinned Debian 12 and compares two real packages. The lifecycle
   fixture checks apt dependencies, upgrade/downgrade, removal/purge, the running
-  mount and registered helper, and preserved user data. Installed FUSE, Git cold
-  remount and no-systemd startup tests run on the Ubuntu host and in Debian
-  12/13 containers. Operator instructions cover setup, startup and removal.
-- Local Debian 12/13 preflight passed install, upgrade/downgrade, live mount
-  survival, removal/purge, Git recovery and no-systemd startup with debug
-  binaries and fast-compression package fixtures. Hosted release acceptance
-  remains pending.
+  mount and registered helper, and preserved user data. The hosted Ubuntu
+  runner runs installed FUSE, Git cold remount and no-systemd startup tests.
+  Hosted Debian 12/13 containers run the offline package lifecycle. Operator
+  instructions cover setup, startup and removal.
+- Local Debian 12/13 containers passed install, upgrade/downgrade, live mount
+  survival, removal/purge, Git recovery and no-systemd startup with the release
+  `.deb` at `03ca681`. Hosted Ubuntu passed the same lifecycle. The hosted
+  containers returned FUSE permission denials at `d6a86b5`, so the native
+  gate runs on the hosted kernel directly. Full acceptance remains pending.
 - Physical MX, live provider and public release gates remain separate.
 
 ## Current accepted baseline (2026-10-27)
