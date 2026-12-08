@@ -164,7 +164,11 @@ class UserFixture:
 
     def start(self):
         self.run("sh", self.profile)
-        wait_for(lambda: self.status()["mounted"], "installed supervisor did not mount")
+        try:
+            wait_for(lambda: self.status()["mounted"], "installed supervisor did not mount")
+        except AssertionError as error:
+            log = self.log.read_text()[-8192:] if self.log.is_file() else "supervisor did not create a log"
+            raise AssertionError(f"{error}\n{log}") from error
         pid = json.loads(self.runtime.read_text())["child_pid"]
         executable = f"/proc/{pid}/exe"
         assert self.inode(executable) == self.inode(CLI)
