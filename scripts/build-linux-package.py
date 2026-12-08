@@ -37,7 +37,8 @@ DOCS = {'README.md': 'README.md', 'docs/src/linux-mount.md': 'linux-mount.md',
 SHARED_LIBRARIES = {'libc.so.6': 'libc6', 'libm.so.6': 'libc6', 'libpthread.so.0': 'libc6',
                     'libdl.so.2': 'libc6', 'librt.so.1': 'libc6', 'ld-linux-x86-64.so.2': 'libc6',
                     'libgcc_s.so.1': 'libgcc-s1'}
-RUNTIME_DEPENDS = ('fuse3', 'python3 (>= 3.9)')
+# The SDK loads native TLS roots, including when constructed for a loopback fixture.
+RUNTIME_DEPENDS = ('ca-certificates', 'fuse3', 'python3 (>= 3.9)')
 DESCRIPTION = '''Experimental S3-backed FUSE drive (private test build)
  S3Drive mounts S3-compatible buckets as a local filesystem through FUSE,
  with durable local state outside the mounted tree. This private, unsigned

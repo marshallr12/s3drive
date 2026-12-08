@@ -638,6 +638,7 @@ jobs:
               cargo test -p s3drive-cli --test linux_mount --test chunk_publication --release --locked --no-run
             '
       - name: Build and compare two private real packages and the older fixture
+        id: assemble
         timeout-minutes: 12
         run: |
           rustup toolchain install 1.99.1 --profile minimal
@@ -649,6 +650,7 @@ jobs:
           cmp "$out"/current/*.deb "$out"/duplicate/*.deb
           python3 scripts/build-linux-package.py "${args[@]}" --output-root "$out/previous" --test-older-version 0.0.9
       - name: Prepare hosted kernel for installed FUSE acceptance
+        id: kernel
         run: |
           sudo modprobe fuse
           test -c /dev/fuse
@@ -660,11 +662,13 @@ jobs:
             "$out"/previous/*.deb "$out"/current/*.deb "$(id -un)" "$RUNNER_TEMP" \
             --native-fixtures "$out/target/release/deps"
       - name: Verify install lifecycle and installed native tests on Debian 12 and 13
+        if: ${{ !cancelled() && steps.assemble.conclusion == 'success' && steps.kernel.conclusion == 'success' }}
         timeout-minutes: 20
         run: |
+          result=0
           for image in "$DEBIAN12_IMAGE" "$DEBIAN13_IMAGE"; do
             work=$(mktemp -d "$RUNNER_TEMP/deb-runtime.XXXXXXXX")
-            docker run --rm --init --platform linux/amd64 \
+            if ! docker run --rm --init --platform linux/amd64 \
               --device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor:unconfined \
               --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/src,readonly" \
               --mount "type=bind,src=$RUNNER_TEMP/linux-deb,dst=/build,readonly" \
@@ -676,6 +680,10 @@ jobs:
                 useradd --no-create-home debtester
                 bash /src/scripts/test-linux-deb.sh /build/previous/*.deb /build/current/*.deb \
                   debtester /work --native-fixtures /build/target/release/deps
-              '
+              '; then
+              echo "Package checks failed on $image" >&2
+              result=1
+            fi
           done
+          exit "$result"
       # Private packages stay on the disposable standard runner.

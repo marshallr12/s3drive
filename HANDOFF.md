@@ -16,9 +16,9 @@ baseline stands.
   - FUSE works in Docker only with `apparmor:unconfined`, and durable state
     needs a non-overlay `/tmp`.
   - The read-only kernel test passed non-root on Debian 12.
-  - Open and undiagnosed: a Debian 13 non-root state-ancestor refusal
-    (umask hypothesis, relevant to MX 25), and a root-in-container SIGTERM
-    timeout.
+  - The Debian 13 state-ancestor refusal was reproduced on 2026-12-08 and
+    traced to `su` creating a `0775` directory. The fixture now sets a private
+    umask after switching users. The root-in-container SIGTERM timeout remains open.
   - The ELF needs only glibc ≤ 2.34 and `libgcc_s`.
   - The spike workflow is deleted.
 - **L1 implemented, not accepted.** The shared `scripts/package_notices.py`,

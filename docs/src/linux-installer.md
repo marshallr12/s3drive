@@ -88,8 +88,8 @@ python3 "${XDG_STATE_HOME:-$HOME/.local/state}/s3drive/default/manager.py" remov
   Overlay, network and FUSE filesystems are refused for local state. tmpfs
   can host a clean cache only.
 - **Autostart fails after removal or an upgrade.** Inspect `session.log` under
-  the registration directory. A missing installed executable is logged and
-  retried at most four times. Use the copied manager to stop or remove an
+  the registration directory. A missing installed executable is logged on each
+  of up to four launch attempts. Use the copied manager to stop or remove an
   orphaned registration.
 
 ## Implementation and acceptance
@@ -99,6 +99,12 @@ installed native gates and operator guide are implemented as of 2026-12-08.
 Acceptance requires the local gate and exact-source hosted results for the
 changed job and the existing jobs. Physical MX sign-in, reboot and SSH checks
 remain separate, as do live provider acceptance and public distribution.
+
+During testing on 2026-12-08, a fresh Debian 13 container without a system CA
+store failed to construct the AWS SDK's TLS client. The package now depends on
+`ca-certificates`. The resolved `aws-smithy-http-client` 1.5.0 loads native
+roots at client construction, including for the isolated HTTP loopback fixture.
+[TLS client source](https://docs.rs/crate/aws-smithy-http-client/1.5.0/source/src/client/tls/rustls_provider.rs)
 
 ## Target platform
 
@@ -128,7 +134,7 @@ artifact must be re-measured.
 | Name / arch | `s3drive`, `amd64` |
 | Version | Workspace version plus Debian revision, e.g. `0.1.0-1`; builder refuses a binary whose `--version` differs |
 | Payload | `/usr/bin/s3drive`; `/usr/lib/s3drive/linux-session.py` (mode 0755); `/usr/share/doc/s3drive/` with `copyright` (DEP-5), README, `linux-mount.md`, `startup-and-sessions.md`, `managed-bootstrap.md`, `THIRD-PARTY-NOTICES.md`, per-crate notices, a source/digest manifest and an example config with every default entry commented out |
-| Depends | Derived, not hand-written: `libc6 (>= <max GLIBC symbol>)` and `libgcc-s1` from the ELF `NEEDED`/version table; `fuse3` (provides `fusermount3`); `python3 (>= 3.9)` for the helper |
+| Depends | `libc6 (>= <max GLIBC symbol>)` and `libgcc-s1` derived from ELF requirements, `ca-certificates` for native TLS roots, `fuse3` for `fusermount3`, and `python3 (>= 3.9)` for the helper |
 | Maintainer scripts | None in the first cut. No systemd units, init scripts, `/etc` conffiles, udev rules, module loading, group edits, setuid bits, PATH edits beyond `/usr/bin`, credential or state creation |
 
 The current ELF needs no `libfuse`; the mount uses the `fusermount3` helper.
@@ -252,12 +258,14 @@ stays green by design, so job status alone is not evidence.
   Conclusion: kernel FUSE works in a container only with AppArmor unconfined,
   plus a non-overlay state filesystem. L3 can run container mounts as a
   non-root user, Debian 12 first, but the host runner remains the primary
-  installed-mount proof. Two observations stay open and are **not diagnosed**:
-  the Debian 13 non-root ancestor refusal (*unverified hypothesis:* `su` in
-  trixie applies a group-writable umask, so a test-created parent is 0775;
-  this matters for MX 25 and must be checked in L3), and the root-in-container
-  SIGTERM timeout, where root takes fuser's direct `mount(2)` path instead of
-  `fusermount3`. Product use is non-root.
+  installed-mount proof. Two observations were open at L0:
+  the Debian 13 non-root ancestor refusal and the root-in-container SIGTERM
+  timeout, where root takes fuser's direct `mount(2)` path instead of
+  `fusermount3`. Product use is non-root. On 2026-12-08 a reproducer in the
+  pinned Debian 13 image confirmed `su` set umask `0002`, creating a `0775`
+  parent and triggering the ancestor refusal. Making the parent `0700` let the
+  same CLI initialize schema 50 there. The installed suite sets umask `0077`
+  after switching users. The original root signal observation remains open.
 
 - **`fuser` runtime needs (resolved source).** The `fuser` 0.18.0 crate was
   downloaded and its SHA-256 `b82b6597…baecfd` matches `Cargo.lock`. S3Drive

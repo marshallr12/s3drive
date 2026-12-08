@@ -49,7 +49,7 @@ def package_contents(archive):
               for name in ("Package", "Version", "Architecture", "Depends")}
     assert fields["Package"] == "s3drive" and fields["Architecture"] == "amd64", fields
     dependencies = {term.split()[0] for term in fields["Depends"].split(",")}
-    assert {"libc6", "libgcc-s1", "fuse3", "python3"} == dependencies, fields
+    assert {"libc6", "libgcc-s1", "ca-certificates", "fuse3", "python3"} == dependencies, fields
     with tempfile.TemporaryDirectory() as control:
         run("dpkg-deb", "--control", archive, control)
         assert {p.name for p in Path(control).iterdir()} == {"control", "md5sums"}
@@ -88,7 +88,10 @@ def system_paths():
 
 
 def verify_database(path):
-    with contextlib.closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+    # The CLI has exited. Inspect the checkpointed database without creating sidecars as root.
+    wal = path.with_name(path.name + "-wal")
+    assert not wal.exists() or wal.stat().st_size == 0, "closed fixture has an uncheckpointed WAL"
+    with contextlib.closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
         assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
         assert db.execute("PRAGMA user_version").fetchone()[0] > 0
@@ -245,6 +248,9 @@ def lifecycle(previous, current, user, fixtures):
         user.check_live(live)
     run("dpkg", "--purge", "s3drive")
     assert system_paths() == after_remove
+    query = subprocess.run(["dpkg-query", "-W", "-f=${db:Status-Status}", "s3drive"],
+                           capture_output=True, text=True, timeout=10)
+    assert (query.returncode, query.stdout) in {(1, ""), (0, "not-installed")}, query
     assert {path: fingerprint(path) for path in watched} == expected
     verify_database(user.database)
     if fixtures:

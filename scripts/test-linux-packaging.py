@@ -154,8 +154,8 @@ class ElfAndControlTests(unittest.TestCase):
         self.assertEqual(needed, ['ld-linux-x86-64.so.2', 'libc.so.6', 'libgcc_s.so.1', 'libm.so.6'])
         self.assertEqual(glibc, (2, 34))  # 2.34 > 2.4 numerically, not lexically
         self.assertEqual(m.depends_field(needed, glibc),
-                         'libc6 (>= 2.34), libgcc-s1, fuse3, python3 (>= 3.9)')
-        self.assertEqual(m.depends_field(['libc.so.6'], (2, 36)), 'libc6 (>= 2.36), fuse3, python3 (>= 3.9)')
+                         'libc6 (>= 2.34), libgcc-s1, ca-certificates, fuse3, python3 (>= 3.9)')
+        self.assertEqual(m.depends_field(['libc.so.6'], (2, 36)), 'libc6 (>= 2.36), ca-certificates, fuse3, python3 (>= 3.9)')
 
     def test_symbol_newer_than_baseline_refused(self):
         newer = READELF.replace('Name: GLIBC_2.34', 'Name: GLIBC_2.38')
@@ -278,7 +278,7 @@ class DebTests(unittest.TestCase):
             names = subprocess.run(['tar', '-t'], input=control, check=True, capture_output=True).stdout.decode().split()
             self.assertEqual(sorted(names), ['./', './control', './md5sums'])
             depends = subprocess.run(['dpkg-deb', '--field', deb, 'Depends'], check=True, capture_output=True, text=True)
-            self.assertEqual(depends.stdout.strip(), 'libc6 (>= 2.34), libgcc-s1, fuse3, python3 (>= 3.9)')
+            self.assertEqual(depends.stdout.strip(), 'libc6 (>= 2.34), libgcc-s1, ca-certificates, fuse3, python3 (>= 3.9)')
 
 
 if __name__ == '__main__':
