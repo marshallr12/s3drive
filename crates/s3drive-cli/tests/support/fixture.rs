@@ -12,6 +12,18 @@ use tokio::{
     task::{JoinHandle, JoinSet},
 };
 
+pub fn cli_executable() -> std::path::PathBuf {
+    let executable = std::env::var_os("S3DRIVE_TEST_PACKAGED_CLI")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| env!("CARGO_BIN_EXE_s3drive").into());
+    assert!(
+        executable.is_absolute() && executable.is_file(),
+        "test CLI is missing: {}",
+        executable.display()
+    );
+    executable
+}
+
 type Objects = BTreeMap<String, (Vec<u8>, String)>;
 type Metadata = BTreeMap<String, (String, String)>;
 /// Opt-in control owned only by tests that gate completed PUT replies.

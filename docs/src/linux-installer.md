@@ -1,21 +1,104 @@
-# Linux package plan (proposal)
+# Linux .deb installation
 
-## Status (2026-11-30)
+## Install and configure
 
-**Owner decisions recorded; L0 spikes done and L1 recipe implemented (see
-[L1 status](#l1-status)); L2–L4 not started; nothing here is accepted.** It plans a
-private, unsigned amd64 `.deb` that plays the role the [Windows MSI](windows-installer.md)
-plays on Windows: a stable installed location for the CLI, session helper,
-license and notices, with install/upgrade/removal mechanics proven on standard
-hosted runners. The existing private ZIP from `scripts/package-test.py`
-([private test packaging](beta-completion.md#private-test-packaging-not-a-public-release))
-remains a developer artifact and is not replaced.
+The private amd64 `.deb` installs the command at `/usr/bin/s3drive` and the
+session helper at `/usr/lib/s3drive/linux-session.py`. Use a package from a
+trusted build and compare its SHA-256 against the separately supplied build
+record before installing. The package is unsigned.
 
-Not in scope: public distribution, an apt repository, package or repository
-signing, arm64, rpm/AppImage/Flatpak/Snap, automatic startup registration, and
-any installation on the user's workstation or MX host. Hosted containers and
-runners are not MX acceptance; the physical MX gate stays separate and needs
-its own authorization.
+```bash
+sudo apt install ./s3drive_0.1.0-1_amd64.deb
+s3drive --version
+dpkg --verify s3drive
+```
+
+As the mounting user, copy the example config and edit the bucket, region,
+endpoint and credential profile for your source. Keep the mountpoint empty.
+
+```bash
+install -d -m 0700 "$HOME/.config/s3drive" "$HOME/S3Drive"
+cp -in /usr/share/doc/s3drive/config.example.toml "$HOME/.config/s3drive/drive.toml"
+chmod 0600 "$HOME/.config/s3drive/drive.toml"
+s3drive config-check "$HOME/.config/s3drive/drive.toml"
+s3drive mount "$HOME/.config/s3drive/drive.toml" "$HOME/S3Drive"
+```
+
+`config-check` validates the file offline. Follow the [Linux mount guide](linux-mount.md)
+for credential configuration and access checks. If you enable caching or durable
+writes, place the application's private state directory outside the mounted tree
+on a [supported local filesystem](#troubleshoot).
+
+### Start at sign-in
+
+First stop the foreground mount. Run this as the mounting user to register XDG
+desktop startup and optionally add a hook to the profile your login shell reads.
+
+```bash
+/usr/lib/s3drive/linux-session.py install default \
+  --executable /usr/bin/s3drive \
+  --config "$HOME/.config/s3drive/drive.toml" \
+  --mountpoint "$HOME/S3Drive" \
+  --shell-profile "$HOME/.profile"
+/usr/lib/s3drive/linux-session.py start default
+/usr/lib/s3drive/linux-session.py status default
+```
+
+See [startup and sessions](startup-and-sessions.md) for SSH behavior and how to
+choose a login profile. Registration requires no systemd service.
+
+## Upgrade, downgrade or remove
+
+Close applications using the drive. Stop each user's registered supervisor
+with `linux-session.py stop default` before running `sudo apt install ./<new-package>.deb`
+(substitute the filename). Start it after the upgrade. A mount left running
+keeps the executable it started with. A fresh start loads the installed binary
+at `/usr/bin/s3drive`. Each registration has its own copy of the helper, so use
+`remove` and repeat `install` to pick up a new helper.
+
+dpkg permits downgrades. An older binary can refuse a newer database schema.
+Keep any existing state and do not delete or reinitialize it to bypass that refusal.
+
+Each mounting user should remove their startup registration before uninstalling
+the package. This stops the supervisor and removes its desktop entry and login
+hook. Use the actual registration name in place of `default`.
+
+```bash
+/usr/lib/s3drive/linux-session.py remove default
+sudo apt remove s3drive
+```
+
+dpkg removes package-owned files. User configuration, credentials, state,
+staged data and unrelated files stay in place. If the package was removed first,
+the saved manager can still stop and remove the registration.
+
+```bash
+python3 "${XDG_STATE_HOME:-$HOME/.local/state}/s3drive/default/manager.py" remove default
+```
+
+### Troubleshoot
+
+- **Mount fails before startup.** Check access to `/dev/fuse` and run
+  `command -v fusermount3`. Use the ordinary account that owns the empty
+  mountpoint. The [mount guide](linux-mount.md) covers clean teardown.
+- **Private state is refused.** Use an account-owned `0700` state directory.
+  Its ancestors must be controlled by your account or root and protected from
+  replacement by other users. A root-owned sticky directory such as `/tmp`
+  meets the ancestor check. Use ext4, Btrfs, XFS or F2FS for durable staging.
+  Overlay, network and FUSE filesystems are refused for local state. tmpfs
+  can host a clean cache only.
+- **Autostart fails after removal or an upgrade.** Inspect `session.log` under
+  the registration directory. A missing installed executable is logged and
+  retried at most four times. Use the copied manager to stop or remove an
+  orphaned registration.
+
+## Implementation and acceptance
+
+L0 research and L1 recipe evidence are recorded below. The install lifecycle,
+installed native gates and operator guide are implemented as of 2026-12-08.
+Acceptance requires the local gate and exact-source hosted results for the
+changed job and the existing jobs. Physical MX sign-in, reboot and SSH checks
+remain separate, as do live provider acceptance and public distribution.
 
 ## Target platform
 

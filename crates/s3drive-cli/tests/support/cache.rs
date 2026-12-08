@@ -71,7 +71,7 @@ impl Harness {
         )).unwrap();
     }
     async fn start(&self) -> Session {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_s3drive"));
+        let mut command = Command::new(super::fixture::cli_executable());
         command
             .arg("mount")
             .arg(&self.config)

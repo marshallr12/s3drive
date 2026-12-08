@@ -77,7 +77,7 @@ makes it a weaker initial match for internet object storage.
 
 ## Distribution dependency decision
 
-### Linux runtime baseline (observed 2026-10-18; packaging proposal)
+### Linux runtime baseline and package gate
 
 The development environment reports Debian12 and glibc2.36. The rebuilt e51f737
 debug executable runs `--version`; ELF inspection reports a highest required
@@ -85,10 +85,12 @@ glibc symbol version of2.34. See the [source/binary-bound observation](evidence/
 This is a local executable check, not a packaged-release or actual MX reboot
 acceptance result. The user's MX/no-systemd requirement remains unchanged.
 
-Proposed release gate: build and execute each Linux artifact against a baseline
-compatible with Debian12/glibc2.36, record its actual loader/library/symbol
-requirements, and retain the separate native FUSE and no-systemd session gates.
-Validate the eventual artifact on the target workstation before claiming MX
+The [private .deb gate](linux-installer.md#implementation-and-acceptance) builds
+against Debian 12, records the actual ELF dependency floor and checks package
+reproducibility from one binary. The same package must pass apt installation,
+upgrade, downgrade, safe removal and installed FUSE, Git recovery and no-systemd
+session startup on the standard Ubuntu runner and in pinned Debian 12 and 13
+containers. Validate the artifact on the target workstation before claiming MX
 support. Rust's [platform support table](https://doc.rust-lang.org/rustc/platform-support.html)
 (read2026-10-18) describes toolchain support; treating the target triple alone
 as proof for the complete application would exceed that evidence.

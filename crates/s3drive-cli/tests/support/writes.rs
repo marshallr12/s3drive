@@ -17,7 +17,7 @@ pub struct Setup {
 }
 impl Setup {
     pub fn command(&self, mount: &Path) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_s3drive"));
+        let mut command = Command::new(super::fixture::cli_executable());
         command
             .arg("mount")
             .arg(&self.config)
@@ -67,7 +67,7 @@ pub async fn setup_source(
     std::fs::write(&config, format!("version=1\nmode='read-only'\n{source}")).unwrap();
     let plan = root.join("plan.toml");
     let report = root.join("report.toml");
-    let result = Command::new(env!("CARGO_BIN_EXE_s3drive"))
+    let result = Command::new(super::fixture::cli_executable())
         .args(["probe-writes", "plan"])
         .arg(&config)
         .arg(alias)
@@ -85,7 +85,7 @@ pub async fn setup_source(
         .unwrap()
         .digest()
         .unwrap();
-    let result = Command::new(env!("CARGO_BIN_EXE_s3drive"))
+    let result = Command::new(super::fixture::cli_executable())
         .args(["probe-writes", "run"])
         .arg(&config)
         .arg(alias)

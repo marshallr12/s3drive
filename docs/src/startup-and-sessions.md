@@ -43,6 +43,9 @@ python3 scripts/linux-session.py start default
 python3 scripts/linux-session.py status default
 ```
 
+With the [.deb](linux-installer.md#start-at-sign-in), use `/usr/bin/s3drive`
+and `/usr/lib/s3drive/linux-session.py` for the executable and session helper.
+
 Select the profile your login shell actually reads. Bash may use
 `~/.bash_profile` instead of `~/.profile`; zsh uses `~/.zprofile`. Without
 `--shell-profile`, installation creates a `login.sh` hook for manual sourcing.

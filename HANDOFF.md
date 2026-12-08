@@ -1,12 +1,12 @@
 # S3Drive handoff
 
-Updated 2026-11-30. Event-bound manifest authority is accepted at schema46;
+Updated 2026-12-08. Event-bound manifest authority is accepted at schema46;
 the overall project remains incomplete. Read this, AGENTS.md and
 docs/src/implementation-plan.md before continuing.
 
-## Linux .deb: L0 and L1 on `claude/linux-package-l0-l1` (2026-11-30)
+## Linux .deb (2026-12-08)
 
-The plan is [Linux package plan](docs/src/linux-installer.md). Owner decisions
+The operator guide and gate are in [Linux .deb installation](docs/src/linux-installer.md). Owner decisions
 (2026-11-30): `.deb` format; Maintainer `Marshall Rosenstein
 <10648043+marshallr12@users.noreply.github.com>`; dpkg's default downgrade, with
 no `preinst` or other maintainer scripts; MX release unknown, so the Debian 12
@@ -34,8 +34,13 @@ baseline stands.
   were reviewed. The previous head `efc9783` (run 46489625064) failed
   `rust (windows-latest)` because the example-config test put an unescaped
   Windows path in a TOML string; `ab169c3` fixed it.
-- Next: L2 (install lifecycle in digest-pinned Debian 12/13 containers). Nothing was installed on the
-  workstation or the MX host. No PR or merge exists yet.
+- **L2–L4 implemented, acceptance pending.** The package job builds the locked
+  release CLI on pinned Debian 12 and compares two real packages. The lifecycle
+  fixture checks apt dependencies, upgrade/downgrade, removal/purge, the running
+  mount and registered helper, and preserved user data. Installed FUSE, Git cold
+  remount and no-systemd startup tests run on the Ubuntu host and in Debian
+  12/13 containers. Operator instructions cover setup, startup and removal.
+- Physical MX, live provider and public release gates remain separate.
 
 ## Current accepted baseline (2026-10-27)
 
