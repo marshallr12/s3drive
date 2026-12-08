@@ -270,19 +270,26 @@ def supervise(root):
             for attempt in range(4):
                 if stopped or (root / "stop").exists():
                     break
-                child = subprocess.Popen(child_command(value),
-                                         stdin=subprocess.DEVNULL, close_fds=True)
-                record_child(root, value, child)
-                while child.poll() is None:
-                    if stopped or (root / "stop").exists():
-                        child.terminate()
-                        # Do not SIGKILL an unmount held by open descriptors.
-                        child.wait()
+                try:
+                    child = subprocess.Popen(child_command(value),
+                                             stdin=subprocess.DEVNULL, close_fds=True)
+                except FileNotFoundError:
+                    outcome = "executable unavailable"
+                else:
+                    record_child(root, value, child)
+                    while child.poll() is None:
+                        if stopped or (root / "stop").exists():
+                            child.terminate()
+                            # Do not SIGKILL an unmount held by open descriptors.
+                            child.wait()
+                            return
+                        time.sleep(0.2)
+                    if child.returncode == 0:
                         return
-                    time.sleep(0.2)
-                if child.returncode == 0:
-                    return
-                print(f"{value.get('component', 'mount')} exited {child.returncode}; attempt {attempt + 1}/4", flush=True)
+                    outcome = f"exited {child.returncode}"
+                print(f"{value.get('component', 'mount')} {outcome}; attempt {attempt + 1}/4", flush=True)
+                if attempt == 3:
+                    break
                 for _ in range(50):
                     if stopped or (root / "stop").exists():
                         return

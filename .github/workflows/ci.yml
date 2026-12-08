@@ -604,3 +604,84 @@ jobs:
         timeout-minutes: 15
         run: ./scripts/test-windows-installer.ps1 -Current "$env:RUNNER_TEMP/installer-current" -Previous "$env:RUNNER_TEMP/installer-previous" -Rollback "$env:RUNNER_TEMP/installer-rollback"
       # No public binary artifact or private validation archive upload.
+
+  linux-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DEBIAN12_IMAGE: debian@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
+      DEBIAN13_IMAGE: debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Record packaging tool versions
+        run: |
+          dpkg-deb --version
+          python3 --version
+      - name: Verify Linux package recipe refusals rendering and reproducibility
+        run: python3 scripts/test-linux-packaging.py -v
+      - name: Verify shared notice module keeps installer packaging behavior
+        run: python3 scripts/test-installer-packaging.py
+      - name: Build real CLI and native fixtures in Debian 12
+        timeout-minutes: 25
+        run: |
+          mkdir "$RUNNER_TEMP/linux-deb"
+          docker run --rm --init --platform linux/amd64 \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/src,readonly" \
+            --mount "type=bind,src=$RUNNER_TEMP/linux-deb,dst=/build" \
+            -w /src -e CARGO_TARGET_DIR=/build/target -e CARGO_BUILD_JOBS \
+            "$DEBIAN12_IMAGE" bash -euo pipefail -c '
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends ca-certificates curl gcc g++ libc6-dev make pkg-config cmake perl
+              curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain 1.99.1
+              source "$HOME/.cargo/env"
+              rustc --version
+              cargo test -p s3drive-cli --test linux_mount --test chunk_publication --release --locked --no-run
+            '
+      - name: Build and compare two private real packages and the older fixture
+        id: assemble
+        timeout-minutes: 12
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal
+          out="$RUNNER_TEMP/linux-deb"
+          cargo metadata --locked --format-version 1 --filter-platform x86_64-unknown-linux-gnu > "$out/dependencies.json"
+          args=(--binary "$out/target/release/s3drive" --dependencies "$out/dependencies.json")
+          python3 scripts/build-linux-package.py "${args[@]}" --output-root "$out/current"
+          python3 scripts/build-linux-package.py "${args[@]}" --output-root "$out/duplicate"
+          cmp "$out"/current/*.deb "$out"/duplicate/*.deb
+          python3 scripts/build-linux-package.py "${args[@]}" --output-root "$out/previous" --test-older-version 0.0.9
+      - name: Prepare hosted kernel for installed FUSE acceptance
+        run: |
+          sudo modprobe fuse
+          test -c /dev/fuse
+      - name: Verify installed native FUSE Git startup and live upgrade/removal on the host
+        timeout-minutes: 12
+        run: |
+          out="$RUNNER_TEMP/linux-deb"
+          sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT bash scripts/test-linux-deb.sh \
+            "$out"/previous/*.deb "$out"/current/*.deb "$(id -un)" "$RUNNER_TEMP" \
+            --native-fixtures "$out/target/release/deps"
+      - name: Verify offline install lifecycle on Debian 12 and 13
+        if: ${{ !cancelled() && steps.assemble.conclusion == 'success' }}
+        timeout-minutes: 20
+        run: |
+          result=0
+          for image in "$DEBIAN12_IMAGE" "$DEBIAN13_IMAGE"; do
+            work=$(mktemp -d "$RUNNER_TEMP/deb-runtime.XXXXXXXX")
+            if ! docker run --rm --init --platform linux/amd64 \
+              --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/src,readonly" \
+              --mount "type=bind,src=$RUNNER_TEMP/linux-deb,dst=/build,readonly" \
+              --mount "type=bind,src=$work,dst=/work" \
+              "$image" bash -euo pipefail -c '
+                source /etc/os-release
+                echo "Testing installed package on $PRETTY_NAME"
+                chmod 0755 /work
+                # Match the bind owner so state ancestors meet the same UID check as on the host.
+                useradd --no-create-home --uid "$(stat -c %u /work)" debtester
+                bash /src/scripts/test-linux-deb.sh /build/previous/*.deb /build/current/*.deb debtester /work
+              '; then
+              echo "Package checks failed on $image" >&2
+              result=1
+            fi
+          done
+          exit "$result"
+      # Private packages stay on the disposable standard runner.

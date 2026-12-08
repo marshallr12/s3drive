@@ -41,11 +41,8 @@ impl Mount {
         let path = root.join("native mount 日本語");
         #[cfg(target_os = "linux")]
         std::fs::create_dir_all(&path).unwrap();
-        let executable = std::env::var_os("S3DRIVE_TEST_PACKAGED_CLI")
-            .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| env!("CARGO_BIN_EXE_s3drive").into());
-        assert!(executable.is_absolute() && executable.is_file());
-        let mut command = tokio::process::Command::new(executable);
+        let mut command =
+            tokio::process::Command::new(fixture::cli_executable(env!("CARGO_BIN_EXE_s3drive")));
         command
             .arg("mount")
             .arg(root.join("native-drive.toml"))
@@ -208,11 +205,8 @@ impl Mount {
     }
     pub(super) async fn refused(root: &Path) {
         let path = root.join("native mount 日本語");
-        let executable = std::env::var_os("S3DRIVE_TEST_PACKAGED_CLI")
-            .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| env!("CARGO_BIN_EXE_s3drive").into());
-        assert!(executable.is_absolute() && executable.is_file());
-        let mut command = tokio::process::Command::new(executable);
+        let mut command =
+            tokio::process::Command::new(fixture::cli_executable(env!("CARGO_BIN_EXE_s3drive")));
         command
             .arg("mount")
             .arg(root.join("native-drive.toml"))

@@ -1,8 +1,56 @@
 # S3Drive handoff
 
-Updated 2026-10-27. Event-bound manifest authority is accepted at schema46;
+Updated 2026-12-08. Event-bound manifest authority is accepted at schema46;
 the overall project remains incomplete. Read this, AGENTS.md and
 docs/src/implementation-plan.md before continuing.
+
+## Linux .deb (2026-12-08)
+
+The operator guide and gate are in [Linux .deb installation](docs/src/linux-installer.md). Owner decisions
+(2026-11-30): `.deb` format; Maintainer `Marshall Rosenstein
+<10648043+marshallr12@users.noreply.github.com>`; dpkg's default downgrade, with
+no `preinst` or other maintainer scripts; MX release unknown, so the Debian 12
+baseline stands.
+
+- **L0 done.** Findings, with three spike run links, are in the plan page.
+  - FUSE works in Docker only with `apparmor:unconfined`, and durable state
+    needs a non-overlay `/tmp`.
+  - The read-only kernel test passed non-root on Debian 12.
+  - The Debian 13 state-ancestor refusal was reproduced on 2026-12-08 and
+    traced to `su` creating a `0775` directory. The fixture now sets a private
+    umask after switching users. The root-in-container SIGTERM timeout remains open.
+  - The ELF needs only glibc ≤ 2.34 and `libgcc_s`.
+  - The spike workflow is deleted.
+- **L1 implemented.** The shared `scripts/package_notices.py`,
+  `scripts/build-linux-package.py`, `scripts/test-linux-packaging.py`,
+  `packaging/linux/config.example.toml`, a CLI example-config test and a new
+  `linux-package` CI job are in place. The real `.deb` was byte-identical across
+  two builds on one runner. The `windows-installer` job re-passed at `06fb132`
+  (run 46480654707).
+- The book gained a global external-link `additional-js` hook (`docs/external-links.js`).
+- The local `bash scripts/gate.sh` passed in full on 2026-11-30, at L1 code
+  `06fb132`. The older overlayfs note below is historical.
+- Branch-head CI passed all 11 jobs at `ab169c3` (run 46510036905); logs
+  were reviewed. The previous head `efc9783` (run 46489625064) failed
+  `rust (windows-latest)` because the example-config test put an unescaped
+  Windows path in a TOML string; `ab169c3` fixed it.
+- **L2–L4 implemented.** The package job builds the locked
+  release CLI on pinned Debian 12 and compares two real packages. The lifecycle
+  fixture checks apt dependencies, upgrade/downgrade, removal/purge, the running
+  mount and registered helper, and preserved user data. The hosted Ubuntu
+  runner runs installed FUSE, Git cold remount and no-systemd startup tests.
+  Hosted Debian 12/13 containers run the offline package lifecycle. Operator
+  instructions cover setup, startup and removal.
+- Local Debian 12/13 containers passed install, upgrade/downgrade, live mount
+  survival, removal/purge, Git recovery and no-systemd startup with the release
+  `.deb` at `03ca681`. Hosted Ubuntu passed the same lifecycle. The hosted
+  containers returned FUSE permission denials at `d6a86b5`, so the native
+  gate runs on the hosted kernel directly.
+- **Candidate verified.** The full local gate passed with two test threads.
+  All 11 hosted jobs passed at `d723e45`. The review verified 843 tracked files,
+  all six artifacts and 35 typed Windows observations. The merged source has
+  its own CI verification. [Candidate CI](https://github.com/marshallr12/s3drive/actions/runs/48126367342)
+- Physical MX, live provider and public release gates remain separate.
 
 ## Current accepted baseline (2026-10-27)
 

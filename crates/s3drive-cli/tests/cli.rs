@@ -226,3 +226,48 @@ fn managed_token_mount_overlap_is_rejected_before_secret_access() {
     assert!(String::from_utf8_lossy(&result.stderr).contains("separate local trees"));
     assert!(!token.exists());
 }
+
+/// The packaged Linux example must pass `config-check` both as shipped and with
+/// every commented default (and the optional cache table) uncommented, so the
+/// documented defaults stay valid syntax for this binary.
+#[test]
+fn packaged_example_config_checks_as_shipped_and_with_defaults_uncommented() {
+    let shipped = include_str!("../../../packaging/linux/config.example.toml");
+    let dir = tempfile::tempdir().unwrap();
+    // Escape backslashes: a Windows temp path goes inside a TOML basic string.
+    let cache = dir
+        .path()
+        .join("cache")
+        .to_string_lossy()
+        .replace('\\', "\\\\");
+    let uncommented = uncomment_example_entries(shipped)
+        .replace("/home/YOUR-USER/.cache/s3drive/default", &cache);
+    assert_ne!(uncommented, shipped);
+    for (name, text) in [("shipped.toml", shipped), ("defaults.toml", &uncommented)] {
+        let path = dir.path().join(name);
+        std::fs::write(&path, text).unwrap();
+        let result = cli().arg("config-check").arg(&path).output().unwrap();
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert!(result.status.success(), "{name}: {stderr}");
+    }
+}
+
+/// Uncomment `# key = value` entries and `# [table]` headers, leaving prose comments.
+fn uncomment_example_entries(text: &str) -> String {
+    text.lines()
+        .map(uncomment_example_line)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Return the entry or table header inside one commented example line, else the line itself.
+fn uncomment_example_line(line: &str) -> &str {
+    let Some(body) = line.strip_prefix("# ") else {
+        return line;
+    };
+    let is_table = body.starts_with('[') && body.ends_with(']');
+    let is_entry = body
+        .split_once(" = ")
+        .is_some_and(|(key, _)| key.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'));
+    if is_table || is_entry { body } else { line }
+}

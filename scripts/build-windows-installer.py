@@ -8,15 +8,19 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tomllib
 import uuid
 import xml.etree.ElementTree as ET
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import package_notices  # noqa: E402  (shared with build-linux-package.py)
 
 ROOT = Path(__file__).resolve().parents[1]
 NS = 'http://wixtoolset.org/schemas/v4/wxs'
 NAMESPACE = uuid.UUID('28ae71f8-3d39-4af2-88c5-76e28e2a83ef')
 WIX_VERSION = '4.0.6'
-NOTICE = re.compile(r'^(licen[cs]e|copying|copyright|notice|authors|patents)(?:$|[._-])', re.I)
+NOTICE = package_notices.NOTICE
 FILES = ('LICENSE', 'COPYRIGHT', 'THIRD-PARTY-NOTICES.md', 'README.md',
          'docs/src/windows-installer.md', 'docs/src/managed-bootstrap.md',
          'scripts/windows-session.ps1')
@@ -27,106 +31,22 @@ def run(*args):
         return subprocess.check_output(list(map(str, args)), cwd=ROOT, text=True, timeout=180, stderr=subprocess.STDOUT).strip()
     except subprocess.CalledProcessError as error:
         # These build commands contain no credentials; retain compiler diagnostics.
-        print(error.output, file=__import__('sys').stderr)
+        print(error.output, file=sys.stderr)
         raise
 
 
-def sha(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def regular(path, root):
-    path = Path(path)
-    if ('..' in path.parts or not path.is_relative_to(root)
-            or not path.resolve().is_relative_to(root.resolve())
-            or any(p.is_symlink() for p in (path, *path.parents))):
-        raise ValueError('notice source escapes package or is a symlink')
-    if not path.is_file() or path.stat().st_size > 8 * 1024 * 1024:
-        raise ValueError('missing or oversized notice source')
-    return path
+sha = package_notices.sha
+regular = package_notices.regular
 
 
 def notice_fallback(package):
-    index = ROOT / 'packaging/notices/provenance.json'
-    if not index.exists():
-        return None
-    records = json.loads(index.read_text(encoding='utf-8'))
-    key = package['name'] + '-' + package['version']
-    record = records.get(key)
-    if record is None:
-        return None
-    if record['license'] != package.get('license'):
-        raise ValueError('fallback license declaration mismatch')
-    lock = tomllib.loads((ROOT / 'Cargo.lock').read_text())['package']
-    pinned = [p for p in lock if p['name'] == package['name'] and p['version'] == package['version']]
-    if len(pinned) != 1 or pinned[0].get('checksum') != record['crate_sha256']:
-        raise ValueError('fallback crate identity mismatch')
-    vcs = Path(package['manifest_path']).parent / '.cargo_vcs_info.json'
-    if json.loads(vcs.read_text(encoding='utf-8'))['git']['sha1'] != record['upstream_commit']:
-        raise ValueError('fallback upstream source identity mismatch')
-    base = ROOT / 'packaging/notices' / key
-    paths = []
-    for file in record['files']:
-        path = regular(base / file['name'], base)
-        if sha(path) != file['sha256']:
-            raise ValueError('fallback notice content mismatch')
-        paths.append(path)
-    return base, paths, record
+    """Pinned fallback notices for ``package`` from this checkout (see package_notices)."""
+    return package_notices.notice_fallback(package, ROOT)
 
 
 def collect_notices(metadata, output):
-    resolved = {node['id'] for node in metadata['resolve']['nodes']} if metadata.get('resolve') else None
-    if resolved is not None and not resolved:
-        raise ValueError('empty resolved dependency graph')
-    packages = [p for p in metadata['packages'] if resolved is None or p['id'] in resolved]
-    inventory = []
-    total = 0
-    for package in sorted(packages, key=lambda p: (p['name'], p['version'], p['id'])):
-        name, version = package['name'], package['version']
-        if not re.fullmatch(r'[A-Za-z0-9_.+-]+', name + version):
-            raise ValueError('unsafe dependency name/version')
-        root = Path(package['manifest_path']).parent
-        source = package.get('source')
-        if source is None:
-            if not root.resolve().is_relative_to(ROOT):
-                raise ValueError('unrecognized local dependency')
-            paths = [ROOT / 'LICENSE', ROOT / 'COPYRIGHT']
-            base = ROOT
-        else:
-            if not source.startswith('registry+'):
-                raise ValueError('unreviewed non-registry dependency')
-            base = root
-            paths = [p for p in root.rglob('*') if NOTICE.match(p.name) and p.is_file()]
-            if package.get('license_file'):
-                paths.append(root / package['license_file'])
-        if not package.get('license') and not package.get('license_file'):
-            raise ValueError(f'missing license declaration: {name} {version}')
-        provenance = None
-        if not paths:
-            fallback = notice_fallback(package)
-            if fallback is None:
-                raise ValueError(f'missing license/notice files: {name} {version}')
-            base, paths, provenance = fallback
-        records = []
-        for path in sorted(set(paths)):
-            regular(path, base)
-            relative = path.relative_to(base)
-            destination = output / (name + '-' + version) / relative
-            if (not destination.resolve().is_relative_to(output.resolve())
-                    or any(p.is_symlink() for p in (destination, *destination.parents))):
-                raise ValueError('notice destination escapes packet')
-            if destination.exists():
-                raise ValueError('duplicate dependency notice destination')
-            total += path.stat().st_size
-            if total > 64 * 1024 * 1024:
-                raise ValueError('notice packet size limit')
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, destination)
-            records.append({'path': destination.relative_to(output).as_posix(), 'sha256': sha(destination)})
-        inventory.append({'name': name, 'version': version, 'source': source,
-                          'license': package.get('license'), 'notices': records, 'fallback_provenance': provenance})
-    (output / 'inventory.json').write_text(json.dumps(inventory, indent=2) + '\n', encoding='utf-8')
-    return inventory
+    """Copy resolved dependency notices from this checkout's graph (see package_notices)."""
+    return package_notices.collect_notices(metadata, output, ROOT)
 
 
 def identifier(prefix, name):

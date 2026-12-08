@@ -74,7 +74,7 @@ async fn actual_kernel_mount_reads_pagination_revisions_and_teardown() {
     .unwrap();
     let aws_config = dir.path().join("aws-config");
     std::fs::write(&aws_config, "").unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_s3drive"));
+    let mut command = Command::new(fixture::cli_executable(env!("CARGO_BIN_EXE_s3drive")));
     command
         .arg("mount")
         .arg(&config)
