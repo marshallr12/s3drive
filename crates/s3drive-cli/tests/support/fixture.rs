@@ -12,10 +12,10 @@ use tokio::{
     task::{JoinHandle, JoinSet},
 };
 
-pub fn cli_executable() -> std::path::PathBuf {
+pub fn cli_executable(fallback: &str) -> std::path::PathBuf {
     let executable = std::env::var_os("S3DRIVE_TEST_PACKAGED_CLI")
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| env!("CARGO_BIN_EXE_s3drive").into());
+        .unwrap_or_else(|| fallback.into());
     assert!(
         executable.is_absolute() && executable.is_file(),
         "test CLI is missing: {}",

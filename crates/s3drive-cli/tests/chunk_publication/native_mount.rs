@@ -41,7 +41,8 @@ impl Mount {
         let path = root.join("native mount 日本語");
         #[cfg(target_os = "linux")]
         std::fs::create_dir_all(&path).unwrap();
-        let mut command = tokio::process::Command::new(fixture::cli_executable());
+        let mut command =
+            tokio::process::Command::new(fixture::cli_executable(env!("CARGO_BIN_EXE_s3drive")));
         command
             .arg("mount")
             .arg(root.join("native-drive.toml"))
@@ -204,7 +205,8 @@ impl Mount {
     }
     pub(super) async fn refused(root: &Path) {
         let path = root.join("native mount 日本語");
-        let mut command = tokio::process::Command::new(fixture::cli_executable());
+        let mut command =
+            tokio::process::Command::new(fixture::cli_executable(env!("CARGO_BIN_EXE_s3drive")));
         command
             .arg("mount")
             .arg(root.join("native-drive.toml"))
