@@ -677,7 +677,8 @@ jobs:
                 source /etc/os-release
                 echo "Testing installed package on $PRETTY_NAME"
                 chmod 0755 /work
-                useradd --no-create-home debtester
+                # Match the bind owner so state ancestors meet the same UID check as on the host.
+                useradd --no-create-home --uid "$(stat -c %u /work)" debtester
                 bash /src/scripts/test-linux-deb.sh /build/previous/*.deb /build/current/*.deb \
                   debtester /work --native-fixtures /build/target/release/deps
               '; then

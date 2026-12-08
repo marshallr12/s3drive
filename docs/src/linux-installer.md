@@ -115,8 +115,13 @@ synthetic dirty sentinel and an unowned file. The mount survived replacement
 and removal of its executable. The copied helper survived upgrade, logged four
 launch attempts after removal and could remove the orphaned registration.
 `procps` supplies `kill` for the test harness and is installed only after the
-APT dependency check. The production release recipe and hosted acceptance are
-verified separately.
+APT dependency check. The Ubuntu host passed the release package lifecycle at
+`fffdd05`, including two byte-identical packages from the real release binary.
+Its Debian containers refused the state directory because the bind-mounted
+parent belonged to the runner's UID and the container user had a different UID.
+The container test account now uses the bind owner's UID so the runtime's
+ancestor checks still apply. Full hosted acceptance remains pending.
+[Hosted run 48119510163](https://github.com/marshallr12/s3drive/actions/runs/48119510163/job/147665943587)
 
 ## Target platform
 
