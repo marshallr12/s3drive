@@ -40,6 +40,10 @@ baseline stands.
   mount and registered helper, and preserved user data. Installed FUSE, Git cold
   remount and no-systemd startup tests run on the Ubuntu host and in Debian
   12/13 containers. Operator instructions cover setup, startup and removal.
+- Local Debian 12/13 preflight passed install, upgrade/downgrade, live mount
+  survival, removal/purge, Git recovery and no-systemd startup with debug
+  binaries and fast-compression package fixtures. Hosted release acceptance
+  remains pending.
 - Physical MX, live provider and public release gates remain separate.
 
 ## Current accepted baseline (2026-10-27)

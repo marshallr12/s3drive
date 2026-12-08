@@ -191,7 +191,7 @@ class UserFixture:
 
 
 def native_tests(user, fixtures):
-    run("apt-get", "install", "-y", "--no-install-recommends", "git", "tmux", "libglib2.0-bin",
+    run("apt-get", "install", "-y", "--no-install-recommends", "git", "tmux", "libglib2.0-bin", "procps",
         timeout=180)
     env = ("env", f"S3DRIVE_TEST_PACKAGED_CLI={CLI}", f"S3DRIVE_TEST_PACKAGED_SESSION={HELPER}")
     for binary, test in (
@@ -199,6 +199,8 @@ def native_tests(user, fixtures):
         ("chunk_publication", "hosted_application_git_save_replace_rename_delete_and_interrupted_cold_remount"),
     ):
         (harness,) = [path for path in fixtures.glob(f"{binary}-*") if os.access(path, os.X_OK)]
+        listed = user.run(*env, harness, "--ignored", "--exact", "--list", test, capture=True)
+        assert f"{test}: test" in listed.splitlines(), listed
         user.run(*env, harness, "--ignored", "--exact", "--nocapture", "--test-threads=1", test, timeout=300)
     startup_test = Path(__file__).resolve().with_name("test-linux-session.py")
     user.run(*env, "python3", startup_test, CLI, timeout=180)

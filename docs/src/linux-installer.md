@@ -100,11 +100,23 @@ Acceptance requires the local gate and exact-source hosted results for the
 changed job and the existing jobs. Physical MX sign-in, reboot and SSH checks
 remain separate, as do live provider acceptance and public distribution.
 
-During testing on 2026-12-08, a fresh Debian 13 container without a system CA
-store failed to construct the AWS SDK's TLS client. The package now depends on
-`ca-certificates`. The resolved `aws-smithy-http-client` 1.5.0 loads native
+During testing on 2026-12-08, the debug CLI in a fresh Debian 13 container
+failed to construct the AWS SDK's TLS client without a system CA store. The
+package now depends on `ca-certificates`. The resolved `aws-smithy-http-client` 1.5.0 loads native
 roots at client construction, including for the isolated HTTP loopback fixture.
 [TLS client source](https://docs.rs/crate/aws-smithy-http-client/1.5.0/source/src/client/tls/rustls_provider.rs)
+
+The 2026-12-08 workstation preflight used the pinned Debian 12 and 13 images,
+debug binaries and a fast-compression package fixture. Both unprivileged runs
+passed the installed read-only FUSE suite (341 requests each), Git application
+saves and interrupted remount, and no-systemd startup. Both removed 819 owned
+paths across removal and purge while preserving the user config, database,
+synthetic dirty sentinel and an unowned file. The mount survived replacement
+and removal of its executable. The copied helper survived upgrade, logged four
+launch attempts after removal and could remove the orphaned registration.
+`procps` supplies `kill` for the test harness and is installed only after the
+APT dependency check. The production release recipe and hosted acceptance are
+verified separately.
 
 ## Target platform
 

@@ -52,10 +52,10 @@ profile='nonexistent-startup-test'
     profile = root / "profile"
     profile.write_text("# Existing user settings must survive\n")
     profile.chmod(0o640)
+    registered = root / "state/s3drive" / name
     run(sys.executable, manager, "install", name, "--executable", binary,
         "--config", config, "--mountpoint", mount, "--shell-profile", profile, env=env)
     try:
-        registered = root / "state/s3drive" / name
         assert (registered.stat().st_mode & 0o777) == 0o700
         # Real Desktop Entry parser, including dollar, percent, space and Unicode.
         run("gio", "launch", root / f"config/autostart/s3drive-{name}.desktop", env=env)
@@ -99,6 +99,7 @@ profile='nonexistent-startup-test'
         print("PASS: no-systemd desktop/SSH startup, duplicate starts, terminal loss, status and removal")
     finally:
         subprocess.run(["tmux", "-L", session, "kill-server"], env=env, capture_output=True, timeout=10)
-        subprocess.run([sys.executable, str(manager), "stop", name], env=env, timeout=50)
+        if (registered / "startup.json").is_file():
+            run(sys.executable, manager, "stop", name, env=env)
         if os.path.ismount(mount):
             raise RuntimeError("Startup acceptance left a live mount; preserve its directory")
